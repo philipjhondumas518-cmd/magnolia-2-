@@ -32,13 +32,13 @@ textarea{height:32vh;background:#161b22;color:inherit;border:1px solid #8d5565;b
   <label class="pick" id="pick">Pumili ng kanta<input id="file" type="file" accept="audio/*"></label>
   <button id="edit">Ayusin ang lyrics</button>
 </div>
-<audio id="a" src="magnolia.mp3" preload="auto"></audio>
+<audio id="a" src="Magnolia%20Celebration%20-%20Magnolia%20(Lyrics).mp3" preload="auto"></audio>
 <script>
 const $=id=>document.getElementById(id), a=$('a'), line=$('line'), box=$('box');
 const title=line.innerHTML;
 // buttons disappear once the files are uploaded; add ?edit to the link to bring them back
 const setup=location.search.includes('edit');
-if(!setup)fetch('magnolia.mp3',{method:'HEAD'}).then(r=>{if(r.ok)$('pick').hidden=true}).catch(()=>{});
+if(!setup)fetch('Magnolia%20Celebration%20-%20Magnolia%20(Lyrics).mp3',{method:'HEAD'}).then(r=>{if(r.ok)$('pick').hidden=true}).catch(()=>{});
 let cues=[], shown=null, syncing=null;
 
 // lyrics.txt format:  seconds|line
@@ -49,7 +49,7 @@ function parse(text){
 fetch('lyrics.txt').then(r=>r.ok?r.text():'').then(t=>{cues=parse(t);if(cues.length&&!setup)$('edit').hidden=true}).catch(()=>{});
 
 const play=()=>a.play().then(()=>{$('start').hidden=true}).catch(()=>{
-  alert('Walang kanta. Pumili muna ng audio file, o ilagay ang magnolia.mp3 katabi ng index.html.')});
+  alert('Walang kanta. Pumili muna ng audio file, o ilagay ang Magnolia%20Celebration%20-%20Magnolia%20(Lyrics).mp3 katabi ng index.html.')});
 $('start').onclick=play;
 $('file').onchange=e=>{const f=e.target.files[0];if(f){a.src=URL.createObjectURL(f);$('start').hidden=false}};
 a.onended=()=>{$('start').hidden=false;$('start').textContent='↺ Ulitin'};
