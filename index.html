@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Magnolia</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1117;color:#f3e9ec;font-family:Georgia,"Times New Roman",serif}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:16px}
+#line{font-size:clamp(24px,6vw,44px);line-height:1.4;max-width:18em;transition:opacity .6s;white-space:pre-wrap}
+button,.pick{font:16px Georgia,serif;color:inherit;background:#0d1117cc;border:1px solid #8d5565;border-radius:99px;padding:10px 22px;cursor:pointer}
+.pick input{display:none}
+#bar{position:fixed;bottom:16px;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 16px}
+#sync{display:none;width:min(520px,100%);flex-direction:column;gap:10px}
+textarea{height:32vh;background:#161b22;color:inherit;border:1px solid #8d5565;border-radius:10px;padding:10px;font:15px monospace}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="stage">
+  <div id="line">Magnolia<br><small>by Magnolia</small></div>
+  <button id="start">▶ Play</button>
+  <div id="sync">
+    <textarea id="box" placeholder="I-paste dito ang lyrics, isang linya kada row"></textarea>
+    <button id="tap">Simulan ang pag-sync</button>
+    <button id="save" hidden>I-download ang lyrics.txt</button>
+  </div>
+</div>
+<div id="bar">
+  <label class="pick" id="pick">Pumili ng kanta<input id="file" type="file" accept="audio/*"></label>
+  <button id="edit">Ayusin ang lyrics</button>
+</div>
+<audio id="a" src="magnolia.mp3" preload="auto"></audio>
+<script>
+const $=id=>document.getElementById(id), a=$('a'), line=$('line'), box=$('box');
+const title=line.innerHTML;
+// buttons disappear once the files are uploaded; add ?edit to the link to bring them back
+const setup=location.search.includes('edit');
+if(!setup)fetch('magnolia.mp3',{method:'HEAD'}).then(r=>{if(r.ok)$('pick').hidden=true}).catch(()=>{});
+let cues=[], shown=null, syncing=null;
+
+// lyrics.txt format:  seconds|line
+function parse(text){
+  return text.split('\n').map(r=>r.match(/^\s*([\d.]+)\|(.*)$/)).filter(Boolean)
+    .map(m=>({t:+m[1],s:m[2].trim()})).sort((x,y)=>x.t-y.t);
+}
+fetch('lyrics.txt').then(r=>r.ok?r.text():'').then(t=>{cues=parse(t);if(cues.length&&!setup)$('edit').hidden=true}).catch(()=>{});
+
+const play=()=>a.play().then(()=>{$('start').hidden=true}).catch(()=>{
+  alert('Walang kanta. Pumili muna ng audio file, o ilagay ang magnolia.mp3 katabi ng index.html.')});
+$('start').onclick=play;
+$('file').onchange=e=>{const f=e.target.files[0];if(f){a.src=URL.createObjectURL(f);$('start').hidden=false}};
+a.onended=()=>{$('start').hidden=false;$('start').textContent='↺ Ulitin'};
+
+a.ontimeupdate=()=>{
+  if(syncing)return;
+  let s=null;for(const c of cues)if(a.currentTime>=c.t)s=c.s;
+  if(s===shown)return;shown=s;
+  line.style.opacity=0;
+  setTimeout(()=>{if(s===null)line.innerHTML=title;else line.textContent=s;line.style.opacity=1},500);
+};
+
+$('edit').onclick=()=>{
+  const open=$('sync').style.display!=='flex';
+  $('sync').style.display=open?'flex':'none';
+  line.hidden=open;$('start').hidden=open||!a.paused;a.pause();syncing=null;
+  $('tap').textContent='Simulan ang pag-sync';
+};
+$('tap').onclick=()=>{
+  if(!syncing){
+    const rows=box.value.split('\n').map(x=>x.replace(/^\s*[\d.]+\|/,'').trim()).filter(x=>x&&!/^(intro|verse|pre-?chorus|chorus|bridge|outro)$/i.test(x));
+    if(!rows.length)return alert('I-paste muna ang lyrics.');
+    a.currentTime=0;
+    a.play().then(()=>{syncing={rows,out:[]};box.value='';$('save').hidden=true;
+      $('tap').textContent='TAP kapag nagsimula: '+rows[0]}).catch(()=>alert('Pumili muna ng kanta.'));
+    return;
+  }
+  const {rows,out}=syncing;
+  out.push(a.currentTime.toFixed(2)+'|'+rows[out.length]);
+  box.value=out.join('\n');
+  if(out.length<rows.length)$('tap').textContent='TAP kapag nagsimula: '+rows[out.length];
+  else{cues=parse(box.value);syncing=null;shown=null;$('save').hidden=false;$('tap').textContent='Ulitin ang pag-sync'}
+};
+$('save').onclick=()=>{
+  const l=document.createElement('a');
+  l.href=URL.createObjectURL(new Blob([box.value],{type:'text/plain'}));
+  l.download='lyrics.txt';l.click();
+};
+
+// falling petals, three depth layers
+const c=$('c'),g=c.getContext('2d');let W,H;
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+const R=Math.random;
+const petals=Array.from({length:90},(_,i)=>{const z=(i%3+1)/3;
+  return{x:R()*W,y:R()*H,z,r:5+10*z*(.7+R()*.6),a:R()*6.3,f:R()*6.3,v:18+38*z}});
+let last=0;
+const COLORS={w:'#fffaf6',p:'#f6c3d0',d:'#e58aa5'};
+const SPRITES=[
+  ['..ww..','.wwww.','wwwwpw','wwpppw','.pppp.','..dd..'],
+  ['....ww','..wwww','.wwppw','wwpppd','wppdd.','.dd...'],
+  ['......','.wwww.','wwppww','ppdddp','.dddd.','......'],
+  ['ww....','wwww..','wppww.','dpppww','.ddppw','...dd.']];
+function frame(ms){
+  const dt=Math.min((ms-last)/1000,.05),t=ms/1000;last=ms;g.clearRect(0,0,W,H);
+  for(const p of petals){
+    p.y+=p.v*dt;p.x+=Math.sin(t*.8+p.f)*22*p.z*dt+8*dt;
+    if(p.y>H+30){p.y=-30;p.x=R()*W}
+    if(p.x>W+30)p.x=-30;
+    // pixel petal: switching sprites makes it flutter
+    const sp=SPRITES[Math.floor(t*(1+p.z*2)+p.f)%SPRITES.length];
+    const s=Math.round(1+p.z*3);               // size of one pixel
+    const x=Math.round(p.x/s)*s,y=Math.round(p.y/s)*s;
+    g.globalAlpha=.35+.6*p.z;
+    sp.forEach((row,j)=>[...row].forEach((k,i)=>{
+      if(k==='.')return;g.fillStyle=COLORS[k];g.fillRect(x+i*s,y+j*s,s,s)}));
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
